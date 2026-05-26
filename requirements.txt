@@ -6,6 +6,8 @@
 #
 aiofiles==25.1.0
     # via quart
+aioprom==1.0.6
+    # via -r requirements.in
 blinker==1.9.0
     # via
     #   flask
@@ -45,7 +47,9 @@ markupsafe==3.0.3
 priority==2.0.0
     # via hypercorn
 prometheus-client==0.24.1
-    # via -r requirements.in
+    # via
+    #   -r requirements.in
+    #   aioprom
 pyjwt==2.11.0
     # via -r requirements.in
 python-dotenv==1.2.2

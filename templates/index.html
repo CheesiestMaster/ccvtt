@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Quart Websocket Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="static/styles.css">
+</head>
+<body>
+    <h1>Welcome to the Quart WebSocket Demo</h1>
+    <div id="container">
+        <div class="canvas-container">
+            <canvas id="canvas"></canvas>
+            <div class="toolbar">
+                <button class="tool active" data-tool="pan">✋</button>
+                <button class="tool" data-tool="drag">🖱️</button>
+                <button class="tool" data-tool="line">✏️</button>
+            </div>
+        </div>
+        <div id="chat">
+            <div id="messages"></div>
+            <textarea id="message" placeholder="Enter a message"></textarea>
+            <button id="send">Send</button>
+        </div>
+    </div>
+    <script>
+        const dpr = window.devicePixelRatio || 1;
+        img = new Image();
+        img.src = 'https://cheesiestmaster.github.io/CrusaderCalc/assets/Cavalier.png'
+        c = document.getElementById('canvas');
+        const displayWidth = c.clientWidth;
+        const displayHeight = c.clientHeight;
+
+        c.width = displayWidth * dpr;
+        c.height = displayHeight * dpr;
+        ctx = c.getContext('2d');
+        ctx.scale(dpr, dpr)
+        //ctx.scale(0.1, 0.1)
+        img.onload = function() {
+            ctx.drawImage(img, 10, 10);
+        }
+
+        async function checkAuth() {
+        if (!localStorage.getItem('ccvtt_access_token')) {
+            window.location.href = '/auth/discord';
+        }
+
+        const accessToken = localStorage.getItem('ccvtt_access_token');
+
+        const response = await fetch('/api/v1/me', {
+            headers: {
+                'Authorization': `Bearer ${accessToken}`
+            }
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            window.location.href = '/auth/discord';
+        }
+
+        console.log(data);
+
+        document.getElementById('nickname').textContent = data.nickname;
+        document.getElementById('is_admin').textContent = data.is_admin;
+
+        (function persistOAuthToken() {
+            const raw = location.hash.slice(1);
+            if (!raw) return;
+            const params = new URLSearchParams(raw);
+            const token = params.get('token');
+            if (token) {
+                localStorage.setItem('ccvtt_access_token', token);
+                history.replaceState(null, '', location.pathname + location.search);
+            }
+        })();
+    }
+
+        const randomName = Math.random().toString(36).substring(2, 10);
+
+        const ws = new WebSocket(
+            (location.protocol === 'https:' ? 'wss://' : 'ws://')
+            + location.host + '/ws/chat'
+        );
+
+        ws.onmessage = function(event) {
+            let messagesDiv = document.getElementById('messages');
+            try {
+                let messages = JSON.parse(event.data);
+                for (const msg of messages) {
+                    let p = document.createElement('p');
+                    p.textContent = `${msg.name}: ${msg.message}`;
+                    messagesDiv.appendChild(p);
+                }
+            } catch (e) {
+                messagesDiv.innerHTML += `<p>${event.data}</p>`;
+            }
+        };
+
+        ws.onclose = function(event) {
+            if (!event.wasClean) {
+                alert('WebSocket connection closed unexpectedly');
+            }
+            console.log(`WebSocket connection closed with code: ${event.code} and reason: ${event.reason}`);
+        }
+
+        document.getElementById('send').onclick = function() {
+            let message = document.getElementById('message').value.trim();
+            if (message === '') {
+                return;
+            }
+            ws.send(JSON.stringify({ nickname: data.nickname, message: message }));
+            document.getElementById('message').value = '';
+        };
+    </script>
+</body>
+</html>
